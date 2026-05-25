@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+
+{% block title %}Ranking History{% endblock %}
+{% block page_heading %}Ranking History{% endblock %}
+
+{% block content %}
+{% if history %}
+<div class="tbl-wrap">
+    <div class="tbl-bar">
+        <span class="tbl-title">Historical Ranking Changes</span>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>Team</th>
+                <th>Points Before</th>
+                <th>Points After</th>
+                <th>Points At Time</th>
+                <th>Date & Time</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for h in history %}
+            <tr>
+                <td>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        {{ render_crest(h.TEAM_NAME, 'xs') }}
+                        <strong
+                            style="color:var(--text);font-family:'Rajdhani',sans-serif;font-size:14px;letter-spacing:0.5px;">{{
+                            h.TEAM_NAME }}</strong>
+                    </div>
+                </td>
+                <td><span class="badge badge-gray" style="font-size:12px; padding: 4px 10px;">{{ h.OLD_RANK }}</span>
+                </td>
+                <td>
+                    {% if h.NEW_RANK > h.OLD_RANK %}
+                    <span class="badge badge-green" style="font-size:12px; padding: 4px 10px;">{{ h.NEW_RANK }} ▲</span>
+                    {% elif h.NEW_RANK < h.OLD_RANK %} <span class="badge badge-red"
+                        style="font-size:12px; padding: 4px 10px;">{{ h.NEW_RANK }} ▼</span>
+                        {% else %}
+                        <span class="badge badge-gray" style="font-size:12px; padding: 4px 10px;">{{ h.NEW_RANK
+                            }}</span>
+                        {% endif %}
+                </td>
+                <td style="font-family:'Teko',sans-serif;font-size:20px;color:var(--gold2);">{{ h.POINTS_AT_TIME }}</td>
+                <td style="font-family:'Rajdhani',sans-serif;font-size:12px;color:var(--text3);">{{ h.CHANGED_AT }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:40px;">
+    <div style="font-size:40px;margin-bottom:10px;">📈</div>
+    <div style="font-family:'Teko',sans-serif;font-size:24px;color:var(--text3);">No ranking history yet.</div>
+</div>
+{% endif %}
+{% endblock %}

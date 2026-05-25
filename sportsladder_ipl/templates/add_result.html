@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+
+{% block title %}Add Result{% endblock %}
+{% block page_heading %}Add Match Result{% endblock %}
+
+{% block content %}
+{% if matches %}
+<div class="form-card card">
+    <div class="modal-ttl" style="margin-bottom:20px;text-align:center;">Record Result</div>
+    <form method="POST" action="/add_result">
+        <div class="form-grp">
+            <label class="form-lbl">Select Match</label>
+            <select class="form-inp" name="match_id" required>
+                <option value="">-- Select Match --</option>
+                {% for match in matches %}
+                <option value="{{ match.match_id }}">{{ match.label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-grp">
+            <label class="form-lbl">Winning Team</label>
+            <select class="form-inp" name="winning_team_id" required>
+                <option value="">-- Select Winner --</option>
+                {% for team in teams %}
+                <option value="{{ team.team_id }}">{{ team.team_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="form-row">
+            <div class="form-grp">
+                <label class="form-lbl">Margin</label>
+                <input class="form-inp" type="text" name="margin" placeholder="e.g. 6 wickets" required>
+                <div class="form-hint">Format example: "6 wickets" or "20 runs"</div>
+            </div>
+            <div class="form-grp">
+                <label class="form-lbl">Method</label>
+                <select class="form-inp" name="method" required>
+                    <option value="">-- Select Method --</option>
+                    <option value="Wickets">Wickets</option>
+                    <option value="Runs">Runs</option>
+                    <option value="Super Over">Super Over</option>
+                    <option value="No Result">No Result</option>
+                </select>
+            </div>
+        </div>
+        <div style="margin-top:24px;text-align:right;">
+            <button type="submit" class="btn btn-gold" style="padding:10px 24px;font-size:14px;">Record Result</button>
+        </div>
+    </form>
+</div>
+{% else %}
+<div class="card" style="text-align:center;padding:40px;">
+    <div style="font-size:40px;margin-bottom:10px;">✅</div>
+    <div style="font-family:'Teko',sans-serif;font-size:24px;color:var(--text);">All match results have been recorded!</div>
+    <div style="margin-top:20px;">
+        <a href="/matches" class="btn btn-gold">Schedule a new match →</a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,1128 @@
+set serveroutput on;
+declare
+v_roll st.rollno%type := &enter_rollno;
+v_gpa st.gpa%type;
+v_grade varchar(5);
+begin
+select gpa into v_gpa
+from st
+where st.rollno=v_roll;
+
+if v_gpa>=9 then
+    v_grade:='A+';
+elsif v_gpa>=8 and v_gpa<9 then
+    v_grade:='A';
+elsif v_gpa>=7 and v_gpa<8 then
+    v_grade:='B';
+elsif v_gpa>=6 and v_gpa<7 then
+    v_grade:='C';
+elsif v_gpa>=5 and v_gpa<6 then
+    v_grade:='D';
+elsif v_gpa>=4 and v_gpa<5 then
+    v_grade:='E';
+else
+    v_grade:='F';
+end if;
+
+dbms_output.put_line('gpa of the roll no is ' || v_gpa);
+dbms_output.put_line('grade of the roll no is ' || v_grade);
+
+exception
+    when no_data_found then
+        dbms_output.put_line('no student with that roll');
+    when too_many_rows then
+        dbms_output.put_line('many students with that roll ');
+    when others then
+        DBMS_OUTPUT.PUT_LINE('An unexpected error occurred: ' || SQLERRM);
+end;
+/
+
+
+
+
+set serveroutput on;
+declare
+    isd date:= to_date(&enter_issue_date,'dd-mm-yyyy');
+    red date:= to_date(&enter_return_date,'dd-mm-yyyy');
+    days number;
+    fine number;
+begin
+    days:=red-isd;
+    
+    if days<=7 then
+        fine:=0;
+    elsif days<=15 and days>7 then
+        fine:=1*days;
+    elsif days<=30 and days>15 then 
+        fine:=2*days;
+    else
+        fine:=5*days;
+    end if;
+    dbms_output.put_line('days late: ' || days);
+    dbms_output.put_line('fine: ' || fine);
+end;
+/
+
+
+
+
+set serveroutput on;
+declare
+    v_gpa st.gpa%type;
+    v_roll number:=1;
+    v_grade varchar(5);
+begin
+    loop
+        
+       exit when v_roll>5;
+
+       select gpa into v_gpa 
+       from st
+       where rollno=v_roll;
+
+if v_gpa>=9 then
+    v_grade:='A+';
+elsif v_gpa>=8 and v_gpa<9 then
+    v_grade:='A';
+elsif v_gpa>=7 and v_gpa<8 then
+    v_grade:='B';
+elsif v_gpa>=6 and v_gpa<7 then
+    v_grade:='C';
+elsif v_gpa>=5 and v_gpa<6 then
+    v_grade:='D';
+elsif v_gpa>=4 and v_gpa<5 then
+    v_grade:='E';
+else
+    v_grade:='F';
+end if;
+
+
+    dbms_output.put_line('Roll No:'|| v_roll || ' GPA:' || v_gpa || ' Grade:' || v_grade);
+
+v_roll:=v_roll+1;
+end loop;
+
+end;
+/
+
+
+set serveroutput on;
+declare
+v_grade varchar2(2);
+v_roll number:=1;
+v_gpa st.gpa%type;
+
+begin
+    
+    while v_roll<6 loop
+       select gpa into v_gpa 
+       from st
+       where rollno=v_roll;
+
+if v_gpa>=9 then
+    v_grade:='A+';
+elsif v_gpa>=8 and v_gpa<9 then
+    v_grade:='A';
+elsif v_gpa>=7 and v_gpa<8 then
+    v_grade:='B';
+elsif v_gpa>=6 and v_gpa<7 then
+    v_grade:='C';
+elsif v_gpa>=5 and v_gpa<6 then
+    v_grade:='D';
+elsif v_gpa>=4 and v_gpa<5 then
+    v_grade:='E';
+else
+    v_grade:='F';
+end if;
+
+
+update st
+set lg=v_grade
+where rollno=v_roll;
+
+v_roll:=v_roll+1;
+
+end loop;
+end;
+/
+
+
+  
+
+set serveroutput on;
+declare
+v_roll st.rollno%type;
+v_gpa st.gpa%type:=-1;
+
+begin
+
+for rec in(select rollno,gpa from st) loop
+    if rec.gpa>v_gpa then
+       v_gpa:=rec.gpa;
+       v_roll:=rec.rollno;
+    end if;
+end loop;
+
+dbms_output.put_line('student with max gpa is roll:'||v_roll||' gpa:'||v_gpa);
+
+end;
+/
+
+
+set serveroutput on;
+declare
+v_name instructor.name%type:='&enter_name';
+v_salary instructor.salary%type;
+v_dept_name instructor.dept_name%type;
+begin
+    select salary,dept_name into v_salary,v_dept_name
+    from instructor
+    where upper(name)=upper(v_name);
+
+    DBMS_OUTPUT.PUT_LINE('Name      : ' || v_name);
+    DBMS_OUTPUT.PUT_LINE('Salary    : ' || v_salary);
+    DBMS_OUTPUT.PUT_LINE('Department: ' || v_dept_name);
+
+exception
+     when no_data_found then
+         dbms_output.put_line('no instructors found with that name');
+     when too_many_rows then
+         dbms_output.put_line('many instructors with same name');
+
+end;
+/
+
+
+
+set serveroutput on;
+declare
+v_dept_name instructor.dept_name%type := '&enter_dept_name';
+
+cursor ins is 
+    select id,salary
+    from instructor
+    where dept_name=v_dept_name
+    for update;
+
+v_id instructor.id%type;
+v_salary instructor.salary%type;
+v_raise_amt number(10,2);
+
+begin
+    open ins;
+    
+    loop
+        fetch ins into v_id,v_salary;
+ 
+        exit when ins%NOTFOUND;
+
+        v_raise_amt:=v_salary*0.05;
+
+        update instructor
+        set salary=v_salary+v_raise_amt
+        where current of ins;
+
+        insert into salary_raise values(v_id,SYSDATE,v_raise_amt);
+
+        if ins%found then
+             DBMS_OUTPUT.PUT_LINE(
+                'Instructor ID: ' || v_id ||
+                ' | Raise Amount: ' || ROUND(v_raise_amt, 2)
+             );
+        end if;
+     end loop;
+
+close ins;
+
+commit;
+
+EXCEPTION
+    WHEN OTHERS THEN
+        -- Rollback in case of any error
+        ROLLBACK;
+        DBMS_OUTPUT.PUT_LINE('Error occurred: ' || SQLERRM);
+END;
+/
+      
+
+
+
+set serveroutput on;
+declare
+v_id student.id%type;
+v_name student.name%type;
+v_dm student.dept_name%type;
+v_tc student.tot_cred%type;
+
+cursor stud is
+select id,name,dept_name,tot_cred
+from student
+order by tot_cred;
+
+begin
+open stud;
+loop
+    exit when stud%ROWCOUNT>11;
+    
+    fetch stud into v_id,v_name,v_dm,v_tc;
+
+    dbms_output.put_line('id:' || v_id || ' name:' || v_name || ' department:' || v_dm || ' total credits:' || v_tc);
+
+end loop;
+
+close stud;
+
+end;
+/
+
+
+
+University Database Schema: 
+Student (ID, name,dept-name, tot-cred) 
+Instructor(ID, name, dept-name, salary) 
+Course (Course-id, title,dept-name, credits) 
+Takes (ID, course-id, sec-id, semester, year, grade) 
+Classroom (building, room-number, capacity) 
+Department (dept-name, building, budget) 
+Section (course-id, section-id, semester, year, building, room-number, time-slot-id) 
+Teaches (id, course-id, section-id, semester, year) 
+Advisor(s-id, i-id) 
+Time-slot (time-slot-id, day, start-time, end-time) 
+Prereq (course-id, prereq-id) 
+
+
+
+SET SERVEROUTPUT ON;
+
+DECLARE
+BEGIN
+    FOR rec IN (
+        SELECT 
+            c.course_id,
+            c.title,
+            c.dept_name,
+            c.credits,
+            i.name AS instructor_name,
+            s.building,
+            s.room_number,
+            s.time_slot_id,
+            COUNT(DISTINCT t.id) AS tot_student_no
+        FROM course c
+        JOIN section s
+            ON c.course_id = s.course_id
+        JOIN teaches te
+            ON te.course_id = s.course_id
+           AND te.sec_id = s.sec_id
+           AND te.semester = s.semester
+           AND te.year = s.year
+        JOIN instructor i
+            ON i.id = te.id
+        LEFT JOIN takes t
+            ON t.course_id = s.course_id
+           AND t.sec_id = s.sec_id
+           AND t.semester = s.semester
+           AND t.year = s.year
+        GROUP BY
+            c.course_id,
+            c.title,
+            c.dept_name,
+            c.credits,
+            i.name,
+            s.building,
+            s.room_number,
+            s.time_slot_id
+        ORDER BY
+            c.course_id
+    ) LOOP
+        DBMS_OUTPUT.PUT_LINE('Course ID      : ' || rec.course_id);
+        DBMS_OUTPUT.PUT_LINE('Title          : ' || rec.title);
+        DBMS_OUTPUT.PUT_LINE('Department     : ' || rec.dept_name);
+        DBMS_OUTPUT.PUT_LINE('Credits        : ' || rec.credits);
+        DBMS_OUTPUT.PUT_LINE('Instructor     : ' || rec.instructor_name);
+        DBMS_OUTPUT.PUT_LINE('Building       : ' || rec.building);
+        DBMS_OUTPUT.PUT_LINE('Room Number    : ' || rec.room_number);
+        DBMS_OUTPUT.PUT_LINE('Time Slot ID   : ' || rec.time_slot_id);
+        DBMS_OUTPUT.PUT_LINE('Total Students : ' || rec.tot_student_no);
+        DBMS_OUTPUT.PUT_LINE('---------------------------------------------');
+    END LOOP;
+END;
+/
+
+
+
+
+
+Set serveroutput on;
+declare
+begin
+    
+for rec in(select t.id,s.name,t.course_id,s.tot_cred from student s join takes t on t.id=s.id where t.course_id='CS-101') loop
+      
+     DBMS_OUTPUT.PUT_LINE(
+            'Student ID: ' || rec.id ||
+            ', Name: ' || rec.name ||
+            ', Total Credits: ' || rec.tot_cred
+        );
+
+     if rec.tot_cred<30 then
+         delete from takes where rec.id=id;
+        
+         DBMS_OUTPUT.PUT_LINE(
+                ' -> Deregistered from course ' || rec.course_id
+            );
+     else
+         DBMS_OUTPUT.PUT_LINE(
+                ' -> Eligible, not deregistered.'
+            );
+     end if;
+end loop;
+commit;
+end;
+/
+
+
+
+
+set serveroutput on;
+declare
+
+cursor ins(p_course_id teaches.course_id%type) is
+select te.id,i.name,i.dept_name
+from instructor i join teaches te on te.id=i.id
+where te.course_id=p_course_id;
+
+
+v_course_id teaches.course_id%type:='&enter_course_id';
+
+
+v_rec ins%ROWTYPE;
+
+v_count number:=0;
+
+
+begin
+open ins(v_course_id);
+
+loop
+  
+   fetch ins into v_rec;
+
+   exit when ins%NOTFOUND;
+    
+   v_count:=v_count+1;
+
+   DBMS_OUTPUT.PUT_LINE(
+            'Instructor ID: ' || v_rec.ID ||
+            ', Name: ' || v_rec.name ||
+            ', Department: ' || v_rec.dept_name
+        );
+
+end loop;
+
+IF v_count = 0 THEN
+        DBMS_OUTPUT.PUT_LINE('No instructors found for course: ' || v_course_id);
+END IF;
+
+end;
+/
+
+
+
+
+
+
+set serveroutput on;
+declare
+
+cursor ad(p_adv_id advisor.i_id%type) is
+SELECT DISTINCT s.ID, s.name, t.course_id
+        FROM student s
+        JOIN advisor a ON s.ID = a.s_ID
+        JOIN teaches te ON a.i_ID = te.ID
+        JOIN takes t
+            ON t.ID = s.ID
+           AND t.course_id = te.course_id
+           AND t.sec_id = te.sec_id
+           AND t.semester = te.semester
+           AND t.year = te.year
+        WHERE a.i_ID = p_adv_id;
+
+v_adv_id instructor.id%type:='&enter_i_id';
+v_rec ad%rowtype;
+v_count number:=0;
+
+begin
+open ad(v_adv_id);
+loop
+   fetch ad into v_rec;
+   exit when ad%notfound;
+   
+    
+   v_count:=v_count+1;
+
+   DBMS_OUTPUT.PUT_LINE(
+            'Student ID: ' || v_rec.ID ||
+            ', Name: ' || v_rec.name ||
+            ', Course ID: ' || v_rec.course_id
+    );
+end loop;
+IF v_count = 0 THEN
+        DBMS_OUTPUT.PUT_LINE(
+            'No students found for advisor ID: ' || v_adv_id
+        );
+end if;
+
+close ad;
+end;
+/
+   
+ 
+
+
+create or replace procedure msg is
+begin
+DBMS_OUTPUT.PUT_LINE('Good day to you');
+end;
+/
+
+set serveroutput on;
+begin
+    msg;
+end;
+/
+
+
+
+create or replace procedure ins_course(p_dept_name in instructor.dept_name%type) is
+v_count number:=0;
+begin
+
+for rec in(select id,name,salary from instructor where dept_name=p_dept_name) loop
+
+          dbms_output.put_line('id:' || rec.id || ' name:'|| rec.name|| ' salary:'||rec.salary);
+          v_count:=v_count+1;
+end loop;
+
+if v_count=0 then
+        dbms_output.put_line('no instructors in the department');
+end if;
+
+v_count:=0;
+
+for rec in(select course_id,title,credits from course where dept_name=p_dept_name) loop
+
+          dbms_output.put_line('course id:' || rec.course_id || ' title:'|| rec.title|| ' credits:'||rec.credits);
+
+          v_count:=v_count+1;
+end loop;
+if v_count=0 then
+        dbms_output.put_line('no courses in the department');
+end if;
+
+end;
+/
+
+set serveroutput on;
+begin
+    ins_course('Comp. Sci.');
+end;
+
+
+
+
+
+
+
+
+
+create or replace procedure course_popular(p_dept course.dept_name%type) is
+v_cid course.course_id%type;
+v_title course.title%type;
+v_count number;
+begin
+
+select c.course_id,c.title,count(distinct t.id) as stu_count
+into v_cid,v_title,v_count
+from course c
+left join takes t on t.course_id=c.course_id
+where c.dept_name=p_dept
+group by c.course_id,c.title
+order by stu_count desc
+fetch first 1 row only;
+
+dbms_output.put_line('course id:' || v_cid || ' title:'|| v_title|| ' count:'||v_count ||' dept:'||p_dept);
+
+exception 
+     when no_DATA_FOUND then
+            dbms_output.put_line('no courses found');
+
+end;
+/
+
+
+begin
+for d in(select dept_name from dept) loop
+       course_popular(d.dept_name);
+end loop;
+end;
+/
+
+
+
+
+create or replace function sq(p_num number) return number is
+begin
+    return p_num*p_num;
+end sq;
+/
+
+SET SERVEROUTPUT ON;
+declare
+num number:=&enter_number;
+res number;
+begin
+    res:=sq(num);
+    dbms_output.put_line('Number:'||num);
+    dbms_output.put_line('sq:'||res);
+end;
+/
+
+
+
+
+create or replace function dept_highest(p_dept instructor.dept_name%type) return varchar2 is
+v_id instructor.id%type;
+v_name instructor.name%type;
+v_salary instructor.salary%type;
+begin
+
+select id,name,salary into v_id,v_name,v_salary
+from instructor where dept_name=p_dept
+order by salary desc
+fetch first 1 row only;
+
+return 'id:'||v_id || ' name:'||v_name || ' salary:'||v_salary;
+
+exception
+     when no_data_found then
+          dbms_output.put_line('no instructors in the dept');
+
+end dept_highest;
+/
+
+declare
+begin
+for d in(select dept_name from dept) loop
+        dbms_output.put_line('dept:'||d.dept_name||' '||dept_highest(d.dept_name) );
+end loop;
+end;
+/
+      
+
+
+
+create or replace package ins as
+
+procedure list_ins(p_dept dept.dept_name%type);
+
+function max(p_dept dept.dept_name%type) return number;
+
+end ins;
+/
+
+
+
+create or replace package body ins as
+
+procedure list_ins(p_dept dept.dept_name%type) is
+begin
+for rec in(select id,name,salary from instructor where dept_name=p_dept) loop
+        dbms_output.put_line('id:'||rec.id || ' name:'||rec.name || ' salary:'|| rec.salary);
+end loop;
+end list_ins;
+
+function max(p_dept dept.dept_name%type) return number is
+m_salary number;
+begin
+select max(salary) into m_salary
+from instructor
+where dept_name=p_dept;
+
+return m_salary;
+end max;
+
+end ins;
+/
+
+
+SET SERVEROUTPUT ON;
+declare
+v_dept_name instructor.dept_name%TYPE := '&enter_dept_name';
+v_max_sal   instructor.salary%TYPE;
+begin
+
+ins.list_ins(v_dept_name);
+
+v_max_sal:=ins.max(v_dept_name);
+
+if v_max_sal is not null then
+       dbms_output.put_line('max salary is :'||v_max_sal);
+end if;
+
+end;
+/
+
+
+
+create or replace procedure interest(
+     prin in number,
+     si out number,
+     ci out number,
+     total_sum in out number,
+     roi in number,
+     years in number
+) is
+v_amt number;
+begin
+    si:=(prin*roi*years)/100;
+    v_amt:= prin * power(1+roi/100,years);
+    ci:=v_amt-prin;
+    total_sum:=v_amt;
+end;
+/
+
+
+declare
+v_prin number:=&enter_principal;
+v_si number;
+v_ci number;
+v_ts number;
+v_roi number:=&enter_roi;
+v_years number:=&enter_years;
+begin
+
+v_ts:=v_prin;
+
+interest(
+    prin   => v_prin,
+    si     => v_si,
+    ci     => v_ci,   
+    total_sum     => v_ts, 
+    roi     => v_roi,
+    years     => v_years
+);
+
+DBMS_OUTPUT.PUT_LINE('Principal Amount      : ' || v_prin);
+    DBMS_OUTPUT.PUT_LINE('Rate of Interest (%)  : ' || v_roi);
+    DBMS_OUTPUT.PUT_LINE('Number of Years       : ' || v_years);
+    DBMS_OUTPUT.PUT_LINE('Simple Interest       : ' || ROUND(v_si, 2));
+    DBMS_OUTPUT.PUT_LINE('Compound Interest     : ' || ROUND(v_ci, 2));
+    DBMS_OUTPUT.PUT_LINE('Total Amount (P + CI) : ' || ROUND(v_ts, 2));
+
+end;
+/
+
+
+
+
+CREATE TABLE log_change_takes (
+    time_of_change TIMESTAMP,
+    id             VARCHAR2(10),
+    course_id      VARCHAR2(8),
+    sec_id         VARCHAR2(8),
+    semester       VARCHAR2(6),
+    year           NUMBER(4),
+    grade          VARCHAR2(2),
+    operation      VARCHAR2(10)
+);
+
+
+create or replace trigger trg_log_change_takes
+after insert or update or delete on takes 
+for each row
+begin
+
+    if inserting then
+        insert into log_change_takes values(SYSTIMESTAMP,:NEW.ID,:NEW.COURSE_ID,:NEW.SEC_ID,:NEW.SEMESTER,:NEW.YEAR,:NEW.GRADE,'INSERT');
+
+    ELSIF updating then
+        insert into log_change_takes values(SYSTIMESTAMP,:NEW.ID,:NEW.COURSE_ID,:NEW.SEC_ID,:NEW.SEMESTER,:NEW.YEAR,:NEW.GRADE,'UPDATE');
+
+    elsif deleting then
+        insert into log_change_takes values(SYSTIMESTAMP,:OLD.ID,:OLD.COURSE_ID,:OLD.SEC_ID,:OLD.SEMESTER,:OLD.YEAR,:OLD.GRADE,'DELETE');
+        
+     END IF;
+END;
+/
+
+
+
+create table old_data_ins(
+id varchar2(10),
+name varchar2(20),
+dept_name varchar2(20),
+salary number);
+
+
+create or replace trigger trg_ins
+after update of salary on instructor
+for each row
+begin
+insert into old_data_ins values(:old.id,:old.name,:old.dept_name,:old.salary);
+end;
+/
+
+
+
+
+
+create or replace trigger check_ins
+before insert or update on instructor
+for each row
+declare
+v_bud dept.budget%type;
+begin
+
+     if not regexp_like(:new.name, '^[A-Za-z ]+$') then
+          raise_application_error(-20001,'instructor name must contain only alphabets');
+     end if;
+
+     if :new.salary<=0 or :new.salary is NULL then
+          raise_application_error(-20002,'salary cannot be zero or negative');
+     end if;
+
+     
+     select budget into v_bud
+     from dept where dept_name=:new.dept_name;
+
+     if :new.salary>v_bud then
+          raise_application_error(-20003,'salary cannot be more than budget of dept');
+     end if;
+
+exception
+     when no_data_found then
+          raise_application_error(-20004,'no dept with that name exists');
+
+end;
+/
+
+
+
+
+
+create or replace trigger audit
+after update or delete on client_master
+for each row
+begin
+
+      if updating then
+          insert into auditclient values(:old.client_no,:old.name,:old.bal_due,'update',USER,SYSDATE);
+      elsif deleting then
+          insert into auditclient values(:old.client_no,:old.name,:old.bal_due,'delete',USER,SYSDATE); 
+      end if;
+end;
+/
+
+
+
+
+
+create or replace trigger trg_view
+instead of delete on advisor_student
+for each row 
+begin
+delete from advisor where i_id=:old.i_id and s_id=:old.s_id;
+end;
+/
+
+
+
+
+------------------------------------------------------------------------------------------------------
+--Lab questions
+
+
+Create table student(
+       id varchar2(5) primary key,
+       name varchar2(20),
+       cgpa number(3,2)
+);
+
+create table course(
+       c_id varchar2(10) primary key,
+       c_name varchar2(30)
+);
+
+create table enrollment(
+       id varchar2(5),
+       c_id varchar2(10),
+       primary key(id,c_id),
+       foreign key (id) references student(id),
+       foreign key (c_id) references course(c_id)
+); 
+
+INSERT INTO student VALUES ('S001', 'Ananya', 9.10);
+INSERT INTO student VALUES ('S002', 'Rahul', 8.50);
+INSERT INTO student VALUES ('S003', 'Meera', 9.30);
+INSERT INTO student VALUES ('S004', 'Arjun', 7.80);
+INSERT INTO student VALUES ('S005', 'Priya', 8.90);
+
+INSERT INTO course VALUES ('C101', 'Database Systems');
+INSERT INTO course VALUES ('C102', 'Data Structures');
+INSERT INTO course VALUES ('C103', 'Operating Systems');
+INSERT INTO course VALUES ('C104', 'Computer Networks');
+INSERT INTO course VALUES ('C105', 'Software Engineering');
+INSERT INTO course VALUES ('C106', 'Artificial Intelligence');
+
+-- Enrollments for Ananya (4 courses)
+INSERT INTO enrollment VALUES ('S001', 'C101');
+INSERT INTO enrollment VALUES ('S001', 'C102');
+INSERT INTO enrollment VALUES ('S001', 'C103');
+INSERT INTO enrollment VALUES ('S001', 'C104');
+
+-- Enrollments for Rahul (2 courses)
+INSERT INTO enrollment VALUES ('S002', 'C101');
+INSERT INTO enrollment VALUES ('S002', 'C105');
+
+-- Enrollments for Meera (4 courses)
+INSERT INTO enrollment VALUES ('S003', 'C102');
+INSERT INTO enrollment VALUES ('S003', 'C103');
+INSERT INTO enrollment VALUES ('S003', 'C104');
+INSERT INTO enrollment VALUES ('S003', 'C106');
+
+-- Enrollments for Arjun (1 course)
+INSERT INTO enrollment VALUES ('S004', 'C105');
+
+-- Enrollments for Priya (3 courses)
+INSERT INTO enrollment VALUES ('S005', 'C101');
+INSERT INTO enrollment VALUES ('S005', 'C102');
+INSERT INTO enrollment VALUES ('S005', 'C106');
+
+COMMIT;
+
+select s.name,count(distinct e.c_id) as course_count
+from student s join enrollment e on s.id=e.id
+group by s.id,s.name
+having count(e.c_id) = (
+     select max(course_count)
+     from(select count(*) as course_count
+          from enrollment
+          group by id
+     )
+);
+
+
+select s.name,c.c_name
+from student s join enrollment e on e.id=s.id
+join course c on c.c_id=e.c_id
+where c.credits>3;
+
+
+
+
+
+
+
+create or replace procedure cg_update is
+v_id student.id%type;
+v_cg student.cgpa%type;
+
+cursor stu is
+    select id,cgpa
+    from student
+    for update;
+
+begin
+open stu;
+loop
+    fetch stu into v_id,v_cg;
+    exit when stu%notfound;
+
+    if v_cg<=6 then
+        update student set cgpa=v_cg+0.5
+        where current of stu;
+    elsif v_cg<=8 then
+        update student set cgpa=v_cg+0.2
+        where current of stu;
+    end if;
+end loop;
+close stu;
+end;
+/
+
+declare
+begin
+    cg_update;
+end;
+/
+
+
+
+
+create or replace trigger trig_stu
+before insert on student
+for each row
+declare
+    v_count number;
+begin
+     
+   select count(*) into v_count
+   from student
+   where id=:new.id;
+
+   if v_count>0 then
+        raise_application_error(-20010,'student with that id already exists');
+   end if;
+
+   if :new.cgpa is NULL then
+       :new.cgpa:=5;
+   end if;
+
+   if :new.cgpa>9 then
+       :new.cgpa:=9;
+   end if;
+end;
+/
+
+
+
+
+
+------------------------------------------------------------------------------------------------------
+--Q2
+
+
+create table books(
+   bid varchar2(5) primary key,
+   bname varchar2(20),
+   price number,
+   stock number
+);
+
+create table members(
+   mid varchar2(5) primary key,
+   mname varchar2(20),
+   contact varchar2(10)
+);
+
+create table borrow(
+   bo_id varchar2(5) primary key,
+   bid varchar2(5),
+   mid varchar2(5),
+   quantity number,
+   bo_date date,
+   foreign key (bid) references books(bid),
+   foreign key (mid) references members(mid)
+);
+
+-- Books Table
+INSERT INTO books VALUES ('B001', 'Database', 550, 10);
+INSERT INTO books VALUES ('B002', 'OperatingSys', 620, 8);
+INSERT INTO books VALUES ('B003', 'DataStruct', 480, 15);
+INSERT INTO books VALUES ('B004', 'Networks', 500, 12);
+INSERT INTO books VALUES ('B005', 'AI Basics', 700, 6);
+INSERT INTO books VALUES ('B006', 'Java Prog', 450, 20);
+
+-- Members Table
+INSERT INTO members VALUES ('M001', 'Ananya', '9876543210');
+INSERT INTO members VALUES ('M002', 'Rahul',  '9123456780');
+INSERT INTO members VALUES ('M003', 'Meera',  '9988776655');
+INSERT INTO members VALUES ('M004', 'Arjun',  '9090909090');
+INSERT INTO members VALUES ('M005', 'Priya',  '9001122334');
+
+-- Borrow Table
+INSERT INTO borrow VALUES ('BR001', 'B001', 'M001', 1, DATE '2026-04-01');
+INSERT INTO borrow VALUES ('BR002', 'B003', 'M002', 2, DATE '2026-04-02');
+INSERT INTO borrow VALUES ('BR003', 'B002', 'M003', 1, DATE '2026-04-03');
+INSERT INTO borrow VALUES ('BR004', 'B005', 'M001', 1, DATE '2026-04-04');
+INSERT INTO borrow VALUES ('BR005', 'B004', 'M004', 3, DATE '2026-04-05');
+INSERT INTO borrow VALUES ('BR006', 'B006', 'M005', 2, DATE '2026-04-06');
+INSERT INTO borrow VALUES ('BR007', 'B001', 'M003', 1, DATE '2026-04-07');
+INSERT INTO borrow VALUES ('BR008', 'B003', 'M004', 2, DATE '2026-04-08');
+
+COMMIT;
+
+
+
+
+select m.mid,m.mname,sum(b.quantity) as total_qty
+from members m join borrow b on b.mid=m.mid
+where extract(year from b.bo_date)=2026
+group by m.mid,m.mname
+having sum(b.quantity)= (
+                        select max(total_qty)
+                         from(
+                               select sum(quantity) as total_qty from borrow
+                               where extract(year from bo_date)=2026
+                               group by mid
+                             )
+                         );
+
+
+
+create or replace procedure fetch_books is
+v_bid books.bid%type;
+v_bname books.bname%type;
+v_stock books.stock%type;
+v_count number:=0;
+
+cursor c_book is 
+select bid,bname,stock from books;
+
+begin
+open c_book;
+loop    
+    fetch c_book into v_bid,v_bname,v_stock;
+    exit when c_book%NOTFOUND;
+
+    dbms_output.put_line('bid:'||v_bid||' bname:'||v_bname||' stock:'||v_stock);
+    v_count:=v_count+1;
+end loop;
+
+close c_book;
+if v_count=0 then 
+    dbms_output.put_line('no books found');
+end if;
+
+end;
+/
+
+
+set serveroutput on;
+declare
+begin
+   fetch_books;
+end;
+/
+
+
+
+
+create or replace trigger trg_book 
+before insert on borrow
+for each row
+begin
+    if :new.bo_date is NULL then
+        :new.bo_date:=SYSDATE;
+    end if;
+end;
+/
+     
+
+
+select m.mid,m.mname,sum(b.price*bo.quantity) as total_purchase
+    from members m join borrow bo on bo.mid=m.mid
+    join books b on bo.bid=b.bid
+    group by m.mid,m.mname
+having sum(b.price*bo.quantity)>3000;
+
+
+
+
+
+
+
+
+
+
+

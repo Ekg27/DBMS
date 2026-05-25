@@ -1,0 +1,460 @@
+-- =============================================
+-- DROP ALL OBJECTS
+-- =============================================
+
+-- Drop Triggers
+DROP TRIGGER trg_ranking_history;
+
+-- Drop Procedures
+DROP PROCEDURE sp_record_result;
+DROP PROCEDURE sp_show_leaderboard;
+
+-- Drop Tables (in dependency order)
+DROP TABLE RANKING_HISTORY;
+DROP TABLE POINTS_TABLE;
+DROP TABLE MATCH_RESULTS;
+DROP TABLE MATCHES;
+DROP TABLE PLAYERS;
+DROP TABLE VENUES;
+DROP TABLE TEAMS;
+
+-- Drop Sequences
+DROP SEQUENCE seq_team;
+DROP SEQUENCE seq_player;
+DROP SEQUENCE seq_venue;
+DROP SEQUENCE seq_match;
+DROP SEQUENCE seq_result;
+DROP SEQUENCE seq_points;
+DROP SEQUENCE seq_history;
+
+
+
+-- =============================================
+-- IPL MANAGEMENT SYSTEM - REMODELED SCHEMA
+-- Weak Entities: MATCH_RESULTS, POINTS_TABLE, RANKING_HISTORY
+-- =============================================
+
+-- PHASE 1: CREATE TABLES
+
+-- Strong Entities first
+CREATE TABLE TEAMS (
+    team_id       NUMBER PRIMARY KEY,
+    team_name     VARCHAR2(100) NOT NULL,
+    city          VARCHAR2(50)  NOT NULL,
+    coach         VARCHAR2(100),
+    captain       VARCHAR2(100),
+    home_ground   VARCHAR2(100),
+    created_at    DATE DEFAULT SYSDATE
+);
+
+CREATE TABLE VENUES (
+    venue_id      NUMBER PRIMARY KEY,
+    venue_name    VARCHAR2(100) NOT NULL,
+    city          VARCHAR2(50)  NOT NULL,
+    capacity      NUMBER
+);
+
+CREATE TABLE MATCHES (
+    match_id      NUMBER PRIMARY KEY,
+    team1_id      NUMBER NOT NULL,
+    team2_id      NUMBER NOT NULL,
+    venue_id      NUMBER NOT NULL,
+    match_date    DATE  NOT NULL,
+    season        VARCHAR2(20) DEFAULT 'IPL 2025',
+    status        VARCHAR2(20) DEFAULT 'Scheduled'
+                  CHECK (status IN ('Scheduled','Completed','No Result','Abandoned')),
+    CONSTRAINT fk_match_team1 FOREIGN KEY (team1_id) REFERENCES TEAMS(team_id),
+    CONSTRAINT fk_match_team2 FOREIGN KEY (team2_id) REFERENCES TEAMS(team_id),
+    CONSTRAINT fk_match_venue FOREIGN KEY (venue_id) REFERENCES VENUES(venue_id),
+    CONSTRAINT chk_diff_teams CHECK (team1_id != team2_id)
+);
+
+CREATE TABLE PLAYERS (
+    player_id     NUMBER PRIMARY KEY,
+    player_name   VARCHAR2(100) NOT NULL,
+    team_id       NUMBER NOT NULL,
+    role          VARCHAR2(50)
+                  CHECK (role IN ('Batsman','Bowler','All-Rounder','Wicket-Keeper')),
+    nationality   VARCHAR2(50),
+    age           NUMBER CHECK (age > 0 AND age < 60),
+    joined_date   DATE DEFAULT SYSDATE,
+    CONSTRAINT fk_player_team FOREIGN KEY (team_id) REFERENCES TEAMS(team_id)
+);
+
+-- =============================================
+-- WEAK ENTITY 1: MATCH_RESULTS
+-- Owner: MATCHES (via RECORDS relationship)
+-- Existence depends entirely on a MATCH existing
+-- Partial key: result_seq (discriminator within match)
+-- Composite PK: (match_id, result_seq)
+-- No surrogate result_id needed
+-- =============================================
+CREATE TABLE MATCH_RESULTS (
+    match_id          NUMBER        NOT NULL,   -- FK to owner (MATCHES)
+    result_seq        NUMBER        DEFAULT 1,  -- partial key / discriminator
+    winning_team_id   NUMBER,
+    margin            VARCHAR2(50),
+    method            VARCHAR2(30)
+                      CHECK (method IN ('Runs','Wickets','Super Over','No Result')),
+    recorded_at       DATE DEFAULT SYSDATE,
+    CONSTRAINT pk_match_results  PRIMARY KEY (match_id, result_seq),
+    CONSTRAINT fk_result_match   FOREIGN KEY (match_id)        REFERENCES MATCHES(match_id) ON DELETE CASCADE,
+    CONSTRAINT fk_result_winner  FOREIGN KEY (winning_team_id) REFERENCES TEAMS(team_id)
+);
+
+-- =============================================
+-- WEAK ENTITY 2: POINTS_TABLE
+-- Owner: TEAMS (via STANDS_IN relationship)
+-- Existence depends entirely on a TEAM existing
+-- Partial key: season (one points row per team per season)
+-- Composite PK: (team_id, season)
+-- =============================================
+CREATE TABLE POINTS_TABLE (
+    team_id        NUMBER        NOT NULL,   -- FK to owner (TEAMS)
+    season         VARCHAR2(20)  NOT NULL,   -- partial key / discriminator
+    matches_played NUMBER        DEFAULT 0,
+    won            NUMBER        DEFAULT 0,
+    lost           NUMBER        DEFAULT 0,
+    no_result      NUMBER        DEFAULT 0,
+    points         NUMBER        DEFAULT 0,
+    nrr            NUMBER(6,3)   DEFAULT 0.000,
+    last_updated   DATE          DEFAULT SYSDATE,
+    CONSTRAINT pk_points_table   PRIMARY KEY (team_id, season),
+    CONSTRAINT fk_points_team    FOREIGN KEY (team_id) REFERENCES TEAMS(team_id) ON DELETE CASCADE
+);
+
+-- =============================================
+-- WEAK ENTITY 3: RANKING_HISTORY
+-- Owner: POINTS_TABLE (via LOGS relationship)
+-- which itself is owned by TEAMS
+-- Partial key: changed_at (timestamp of rank change)
+-- Composite PK: (team_id, season, changed_at)
+-- =============================================
+CREATE TABLE RANKING_HISTORY (
+    team_id        NUMBER       NOT NULL,
+    season         VARCHAR2(20) NOT NULL,
+    changed_at     DATE         NOT NULL,
+    change_seq     NUMBER       NOT NULL,   -- added to handle same-second inserts
+    old_rank       NUMBER,
+    new_rank       NUMBER,
+    points_at_time NUMBER,
+    CONSTRAINT pk_ranking_history  PRIMARY KEY (team_id, season, changed_at, change_seq),
+    CONSTRAINT fk_history_points   FOREIGN KEY (team_id, season)
+                                   REFERENCES POINTS_TABLE(team_id, season) ON DELETE CASCADE
+);
+
+-- =============================================
+-- SEQUENCES (only for strong entities now)
+-- =============================================
+CREATE SEQUENCE seq_team    START WITH 1 INCREMENT BY 1;
+CREATE SEQUENCE seq_player  START WITH 1 INCREMENT BY 1;
+CREATE SEQUENCE seq_venue   START WITH 1 INCREMENT BY 1;
+CREATE SEQUENCE seq_match   START WITH 1 INCREMENT BY 1;
+CREATE SEQUENCE seq_history START WITH 1 INCREMENT BY 1;
+
+
+
+
+-- PHASE 2: INSERT DATA
+
+-- TEAMS
+INSERT INTO TEAMS VALUES (seq_team.NEXTVAL, 'Mumbai Indians',               'Mumbai',    'Mark Boucher',       'Hardik Pandya',   'Wankhede Stadium',                    SYSDATE);
+INSERT INTO TEAMS VALUES (seq_team.NEXTVAL, 'Chennai Super Kings',          'Chennai',   'Stephen Fleming',    'MS Dhoni',        'MA Chidambaram Stadium',               SYSDATE);
+INSERT INTO TEAMS VALUES (seq_team.NEXTVAL, 'Royal Challengers Bengaluru',  'Bengaluru', 'Andy Flower',        'Faf du Plessis',  'M Chinnaswamy Stadium',                SYSDATE);
+INSERT INTO TEAMS VALUES (seq_team.NEXTVAL, 'Kolkata Knight Riders',        'Kolkata',   'Chandrakant Pandit', 'Shreyas Iyer',    'Eden Gardens',                         SYSDATE);
+INSERT INTO TEAMS VALUES (seq_team.NEXTVAL, 'Delhi Capitals',               'Delhi',     'Ricky Ponting',      'David Warner',    'Arun Jaitley Stadium',                 SYSDATE);
+INSERT INTO TEAMS VALUES (seq_team.NEXTVAL, 'Rajasthan Royals',             'Jaipur',    'Kumar Sangakkara',   'Sanju Samson',    'Sawai Mansingh Stadium',               SYSDATE);
+INSERT INTO TEAMS VALUES (seq_team.NEXTVAL, 'Punjab Kings',                 'Mohali',    'Trevor Bayliss',     'Shikhar Dhawan',  'Punjab Cricket Association Stadium',   SYSDATE);
+INSERT INTO TEAMS VALUES (seq_team.NEXTVAL, 'Sunrisers Hyderabad',          'Hyderabad', 'Brian Lara',         'Aiden Markram',   'Rajiv Gandhi Stadium',                 SYSDATE);
+INSERT INTO TEAMS VALUES (seq_team.NEXTVAL, 'Gujarat Titans',               'Ahmedabad', 'Ashish Nehra',       'Shubman Gill',    'Narendra Modi Stadium',                SYSDATE);
+INSERT INTO TEAMS VALUES (seq_team.NEXTVAL, 'Lucknow Super Giants',         'Lucknow',   'Justin Langer',      'KL Rahul',        'BRSABV Ekana Stadium',                 SYSDATE);
+
+-- VENUES
+INSERT INTO VENUES VALUES (seq_venue.NEXTVAL, 'Wankhede Stadium',                    'Mumbai',    33000);
+INSERT INTO VENUES VALUES (seq_venue.NEXTVAL, 'MA Chidambaram Stadium',              'Chennai',   50000);
+INSERT INTO VENUES VALUES (seq_venue.NEXTVAL, 'M Chinnaswamy Stadium',               'Bengaluru', 40000);
+INSERT INTO VENUES VALUES (seq_venue.NEXTVAL, 'Eden Gardens',                         'Kolkata',   68000);
+INSERT INTO VENUES VALUES (seq_venue.NEXTVAL, 'Arun Jaitley Stadium',                'Delhi',     41000);
+INSERT INTO VENUES VALUES (seq_venue.NEXTVAL, 'Sawai Mansingh Stadium',              'Jaipur',    30000);
+INSERT INTO VENUES VALUES (seq_venue.NEXTVAL, 'Punjab Cricket Association Stadium',  'Mohali',    27000);
+INSERT INTO VENUES VALUES (seq_venue.NEXTVAL, 'Rajiv Gandhi Stadium',                'Hyderabad', 55000);
+INSERT INTO VENUES VALUES (seq_venue.NEXTVAL, 'Narendra Modi Stadium',               'Ahmedabad', 132000);
+INSERT INTO VENUES VALUES (seq_venue.NEXTVAL, 'BRSABV Ekana Stadium',                'Lucknow',   50000);
+
+-- PLAYERS
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Rohit Sharma',      1,  'Batsman',        'Indian',       36, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Jasprit Bumrah',    1,  'Bowler',         'Indian',       30, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Hardik Pandya',     1,  'All-Rounder',    'Indian',       30, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'MS Dhoni',          2,  'Wicket-Keeper',  'Indian',       42, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Ravindra Jadeja',   2,  'All-Rounder',    'Indian',       35, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Ruturaj Gaikwad',   2,  'Batsman',        'Indian',       27, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Virat Kohli',       3,  'Batsman',        'Indian',       35, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Faf du Plessis',    3,  'Batsman',        'South African',39, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Mohammed Siraj',    3,  'Bowler',         'Indian',       30, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Shreyas Iyer',      4,  'Batsman',        'Indian',       29, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Andre Russell',     4,  'All-Rounder',    'West Indian',  35, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Sunil Narine',      4,  'All-Rounder',    'West Indian',  35, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'David Warner',      5,  'Batsman',        'Australian',   37, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Rishabh Pant',      5,  'Wicket-Keeper',  'Indian',       26, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Axar Patel',        5,  'All-Rounder',    'Indian',       30, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Sanju Samson',      6,  'Wicket-Keeper',  'Indian',       29, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Jos Buttler',       6,  'Batsman',        'English',      33, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Yuzvendra Chahal',  6,  'Bowler',         'Indian',       33, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Shikhar Dhawan',    7,  'Batsman',        'Indian',       38, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Liam Livingstone',  7,  'All-Rounder',    'English',      30, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Arshdeep Singh',    7,  'Bowler',         'Indian',       25, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Aiden Markram',     8,  'Batsman',        'South African',29, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Heinrich Klaasen',  8,  'Wicket-Keeper',  'South African',32, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Bhuvneshwar Kumar', 8,  'Bowler',         'Indian',       34, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Shubman Gill',      9,  'Batsman',        'Indian',       24, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Rashid Khan',       9,  'Bowler',         'Afghan',       25, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'David Miller',      9,  'Batsman',        'South African',34, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'KL Rahul',          10, 'Wicket-Keeper',  'Indian',       32, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Quinton de Kock',   10, 'Wicket-Keeper',  'South African',31, SYSDATE);
+INSERT INTO PLAYERS VALUES (seq_player.NEXTVAL, 'Ravi Bishnoi',      10, 'Bowler',         'Indian',       23, SYSDATE);
+
+-- POINTS TABLE (season is now part of composite PK)
+INSERT INTO POINTS_TABLE VALUES (1,  'IPL 2025', 0,0,0,0,0, 0.000, SYSDATE);
+INSERT INTO POINTS_TABLE VALUES (2,  'IPL 2025', 0,0,0,0,0, 0.000, SYSDATE);
+INSERT INTO POINTS_TABLE VALUES (3,  'IPL 2025', 0,0,0,0,0, 0.000, SYSDATE);
+INSERT INTO POINTS_TABLE VALUES (4,  'IPL 2025', 0,0,0,0,0, 0.000, SYSDATE);
+INSERT INTO POINTS_TABLE VALUES (5,  'IPL 2025', 0,0,0,0,0, 0.000, SYSDATE);
+INSERT INTO POINTS_TABLE VALUES (6,  'IPL 2025', 0,0,0,0,0, 0.000, SYSDATE);
+INSERT INTO POINTS_TABLE VALUES (7,  'IPL 2025', 0,0,0,0,0, 0.000, SYSDATE);
+INSERT INTO POINTS_TABLE VALUES (8,  'IPL 2025', 0,0,0,0,0, 0.000, SYSDATE);
+INSERT INTO POINTS_TABLE VALUES (9,  'IPL 2025', 0,0,0,0,0, 0.000, SYSDATE);
+INSERT INTO POINTS_TABLE VALUES (10, 'IPL 2025', 0,0,0,0,0, 0.000, SYSDATE);
+
+-- MATCHES
+INSERT INTO MATCHES VALUES (seq_match.NEXTVAL, 1,  2,  1,  TO_DATE('01-04-2025','DD-MM-YYYY'), 'IPL 2025', 'Completed');
+INSERT INTO MATCHES VALUES (seq_match.NEXTVAL, 3,  4,  3,  TO_DATE('02-04-2025','DD-MM-YYYY'), 'IPL 2025', 'Completed');
+INSERT INTO MATCHES VALUES (seq_match.NEXTVAL, 5,  6,  5,  TO_DATE('03-04-2025','DD-MM-YYYY'), 'IPL 2025', 'Completed');
+INSERT INTO MATCHES VALUES (seq_match.NEXTVAL, 7,  8,  7,  TO_DATE('04-04-2025','DD-MM-YYYY'), 'IPL 2025', 'Completed');
+INSERT INTO MATCHES VALUES (seq_match.NEXTVAL, 9,  10, 9,  TO_DATE('05-04-2025','DD-MM-YYYY'), 'IPL 2025', 'Completed');
+INSERT INTO MATCHES VALUES (seq_match.NEXTVAL, 2,  3,  2,  TO_DATE('06-04-2025','DD-MM-YYYY'), 'IPL 2025', 'Completed');
+INSERT INTO MATCHES VALUES (seq_match.NEXTVAL, 4,  5,  4,  TO_DATE('07-04-2025','DD-MM-YYYY'), 'IPL 2025', 'Completed');
+INSERT INTO MATCHES VALUES (seq_match.NEXTVAL, 6,  7,  6,  TO_DATE('08-04-2025','DD-MM-YYYY'), 'IPL 2025', 'Completed');
+INSERT INTO MATCHES VALUES (seq_match.NEXTVAL, 8,  9,  8,  TO_DATE('09-04-2025','DD-MM-YYYY'), 'IPL 2025', 'Completed');
+INSERT INTO MATCHES VALUES (seq_match.NEXTVAL, 10, 1,  10, TO_DATE('10-04-2025','DD-MM-YYYY'), 'IPL 2025', 'Completed');
+
+
+CREATE OR REPLACE PROCEDURE sp_record_result (
+    p_match_id        IN NUMBER,
+    p_winning_team_id IN NUMBER,
+    p_margin          IN VARCHAR2,
+    p_method          IN VARCHAR2
+) AS
+    v_count        NUMBER;
+    v_status       VARCHAR2(20);
+    v_team1_id     NUMBER;
+    v_team2_id     NUMBER;
+    v_loser_id     NUMBER;
+    v_margin_num   NUMBER;
+    v_winner_nrr   NUMBER;
+    v_loser_nrr    NUMBER;
+    v_season       VARCHAR2(20);
+BEGIN
+    -- CHECK 1: Match must exist
+    SELECT COUNT(*) INTO v_count
+    FROM MATCHES WHERE match_id = p_match_id;
+
+    IF v_count = 0 THEN
+        DBMS_OUTPUT.PUT_LINE('ERROR: Match ID ' || p_match_id || ' does not exist.');
+        RETURN;
+    END IF;
+
+    -- CHECK 2: Result must not already be recorded
+    SELECT COUNT(*) INTO v_count
+    FROM MATCH_RESULTS WHERE match_id = p_match_id AND result_seq = 1;
+
+    IF v_count > 0 THEN
+        DBMS_OUTPUT.PUT_LINE('ERROR: Result for Match ID ' || p_match_id || ' already recorded.');
+        RETURN;
+    END IF;
+
+    -- CHECK 3: Match status must be 'Completed'
+    SELECT status, team1_id, team2_id, season
+    INTO v_status, v_team1_id, v_team2_id, v_season
+    FROM MATCHES WHERE match_id = p_match_id;
+
+    IF v_status != 'Completed' THEN
+        DBMS_OUTPUT.PUT_LINE('ERROR: Match is not marked as Completed.');
+        RETURN;
+    END IF;
+
+    -- CHECK 4: Winning team must be part of this match
+    IF p_method != 'No Result' THEN
+        IF p_winning_team_id != v_team1_id AND p_winning_team_id != v_team2_id THEN
+            DBMS_OUTPUT.PUT_LINE('ERROR: Winning team is not part of this match.');
+            RETURN;
+        END IF;
+    END IF;
+
+    -- Determine the loser
+    IF p_winning_team_id = v_team1_id THEN
+        v_loser_id := v_team2_id;
+    ELSE
+        v_loser_id := v_team1_id;
+    END IF;
+
+    -- Calculate NRR adjustment
+    IF p_method = 'No Result' THEN
+        v_winner_nrr := 0; v_loser_nrr := 0;
+
+    ELSIF p_method = 'Wickets' OR p_method = 'Super Over' THEN
+        v_margin_num :=  TO_NUMBER(REGEXP_SUBSTR(p_margin, '^\d+'));
+        v_winner_nrr :=  ROUND(v_margin_num * 0.01, 3);
+        v_loser_nrr  := -ROUND(v_margin_num * 0.01, 3);
+
+    ELSIF p_method = 'Runs' THEN
+        v_margin_num :=  TO_NUMBER(REGEXP_SUBSTR(p_margin, '^\d+'));
+        v_winner_nrr :=  ROUND(v_margin_num * 0.001, 3);
+        v_loser_nrr  := -ROUND(v_margin_num * 0.001, 3);
+
+    ELSE
+        v_winner_nrr := 0; v_loser_nrr := 0;
+    END IF;
+
+    -- Insert result using composite PK (no seq_result needed)
+    INSERT INTO MATCH_RESULTS (match_id, result_seq, winning_team_id, margin, method, recorded_at)
+    VALUES (p_match_id, 1, p_winning_team_id, p_margin, p_method, SYSDATE);
+
+    -- Update NRR using composite PK (team_id + season)
+    IF p_method != 'No Result' THEN
+        UPDATE POINTS_TABLE
+        SET nrr = ROUND(nrr + v_winner_nrr, 3)
+        WHERE team_id = p_winning_team_id AND season = v_season;
+
+        UPDATE POINTS_TABLE
+        SET nrr = ROUND(nrr + v_loser_nrr, 3)
+        WHERE team_id = v_loser_id AND season = v_season;
+    END IF;
+
+    COMMIT;
+    DBMS_OUTPUT.PUT_LINE('SUCCESS: Match result recorded. Points and NRR updated.');
+
+EXCEPTION
+    WHEN OTHERS THEN
+        ROLLBACK;
+        DBMS_OUTPUT.PUT_LINE('ERROR: ' || SQLERRM);
+END;
+/
+
+
+CREATE OR REPLACE PROCEDURE sp_show_leaderboard AS
+    CURSOR c_leaderboard IS
+        SELECT
+            ROW_NUMBER() OVER (ORDER BY pt.points DESC, pt.won DESC) AS position,
+            t.team_name,
+            pt.matches_played,
+            pt.won,
+            pt.lost,
+            pt.no_result,
+            pt.points,
+            pt.nrr
+        FROM POINTS_TABLE pt
+        JOIN TEAMS t ON pt.team_id = t.team_id
+        WHERE pt.season = 'IPL 2025'      -- filter by season (part of composite PK)
+        ORDER BY pt.points DESC, pt.won DESC;
+BEGIN
+    DBMS_OUTPUT.PUT_LINE('==================== IPL POINTS TABLE ====================');
+    DBMS_OUTPUT.PUT_LINE('Pos | Team                        | MP | W | L | NR | Pts | NRR');
+    DBMS_OUTPUT.PUT_LINE('----------------------------------------------------------');
+
+    FOR rec IN c_leaderboard LOOP
+        DBMS_OUTPUT.PUT_LINE(
+            RPAD(rec.position,       4)  || '| ' ||
+            RPAD(rec.team_name,      28) || '| ' ||
+            RPAD(rec.matches_played, 3)  || '| ' ||
+            RPAD(rec.won,            2)  || '| ' ||
+            RPAD(rec.lost,           2)  || '| ' ||
+            RPAD(rec.no_result,      3)  || '| ' ||
+            RPAD(rec.points,         4)  || '| ' ||
+            rec.nrr
+        );
+    END LOOP;
+
+    DBMS_OUTPUT.PUT_LINE('==========================================================');
+END;
+/
+
+
+
+
+
+CREATE OR REPLACE TRIGGER trg_update_points
+AFTER INSERT ON MATCH_RESULTS
+FOR EACH ROW
+DECLARE
+    v_team1_id MATCHES.team1_id%TYPE;
+    v_team2_id MATCHES.team2_id%TYPE;
+    v_loser_id NUMBER;
+    v_season   VARCHAR2(20);
+BEGIN
+    -- Get both teams and season from the match
+    SELECT team1_id, team2_id, season
+    INTO v_team1_id, v_team2_id, v_season
+    FROM MATCHES
+    WHERE match_id = :NEW.match_id;
+
+    -- Determine the loser
+    IF :NEW.winning_team_id = v_team1_id THEN
+        v_loser_id := v_team2_id;
+    ELSE
+        v_loser_id := v_team1_id;
+    END IF;
+
+    -- Handle No Result: both teams get 1 point
+    IF :NEW.method = 'No Result' THEN
+        UPDATE POINTS_TABLE
+        SET matches_played = matches_played + 1,
+            no_result      = no_result + 1,
+            points         = points + 1,
+            last_updated   = SYSDATE
+        WHERE team_id = v_team1_id AND season = v_season;  -- composite PK
+
+        UPDATE POINTS_TABLE
+        SET matches_played = matches_played + 1,
+            no_result      = no_result + 1,
+            points         = points + 1,
+            last_updated   = SYSDATE
+        WHERE team_id = v_team2_id AND season = v_season;  -- composite PK
+    ELSE
+        -- Winner: +2 points
+        UPDATE POINTS_TABLE
+        SET matches_played = matches_played + 1,
+            won            = won + 1,
+            points         = points + 2,
+            last_updated   = SYSDATE
+        WHERE team_id = :NEW.winning_team_id AND season = v_season;  -- composite PK
+
+        -- Loser: +0 points
+        UPDATE POINTS_TABLE
+        SET matches_played = matches_played + 1,
+            lost           = lost + 1,
+            last_updated   = SYSDATE
+        WHERE team_id = v_loser_id AND season = v_season;  -- composite PK
+    END IF;
+END;
+/
+
+
+CREATE OR REPLACE TRIGGER trg_ranking_history
+AFTER UPDATE OF points ON POINTS_TABLE
+FOR EACH ROW
+BEGIN
+    IF :OLD.points != :NEW.points THEN
+        INSERT INTO RANKING_HISTORY (team_id, season, changed_at, change_seq, old_rank, new_rank, points_at_time)
+        VALUES (
+            :NEW.team_id,
+            :NEW.season,
+            SYSDATE,
+            seq_history.NEXTVAL,
+            :OLD.points,
+            :NEW.points,
+            :NEW.points
+        );
+    END IF;
+END;
+/
+

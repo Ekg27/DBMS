@@ -1,0 +1,132 @@
+{% extends 'base.html' %}
+
+{% block title %}IPL Matches{% endblock %}
+{% block page_heading %}Matches & Fixtures{% endblock %}
+
+{% block content %}
+<div class="tbl-wrap">
+    <div class="tbl-bar">
+        <span class="tbl-title">Fixtures & Results</span>
+        <button class="btn btn-gold" style="margin-left:auto;" onclick="document.getElementById('addMatchModal').style.display='flex'">Schedule Match</button>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>Match</th>
+                <th>Team 1</th>
+                <th>Team 2</th>
+                <th>Venue</th>
+                <th>Date</th>
+                <th>Winner</th>
+                <th>Margin</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for match in matches %}
+            <tr>
+                <td style="font-family:'Rajdhani',sans-serif;color:var(--text3);font-size:11px;">#{{ match.MATCH_ID }}</td>
+                <td>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        {{ render_crest(match.TEAM1, 'xs') }}
+                        <strong style="font-family:'Rajdhani',sans-serif;font-size:13px;color:var(--text);">{{ match.TEAM1 }}</strong>
+                    </div>
+                </td>
+                <td>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        {{ render_crest(match.TEAM2, 'xs') }}
+                        <strong style="font-family:'Rajdhani',sans-serif;font-size:13px;color:var(--text);">{{ match.TEAM2 }}</strong>
+                    </div>
+                </td>
+                <td style="font-size:10px;color:var(--text3);">{{ match.VENUE_NAME }}</td>
+                <td style="font-family:'Rajdhani',sans-serif;font-size:11px;color:var(--text3);">{{ match.MATCH_DATE }}</td>
+                <td>
+                    {% if match.WINNER %}
+                        <span class="badge badge-green" style="font-size:11px;">{{ match.WINNER }}</span>
+                    {% else %}
+                        <span class="badge badge-gray">TBD</span>
+                    {% endif %}
+                </td>
+                <td style="font-family:'Rajdhani',sans-serif;font-size:12px;color:var(--gold2);">{{ match.MARGIN or '—' }}</td>
+                <td>
+                    {% if match.STATUS == 'Scheduled' %} <span class="badge badge-blue">Scheduled</span>
+                    {% elif match.STATUS == 'Completed' %} <span class="badge badge-green">Completed</span>
+                    {% else %} <span class="badge badge-gray">{{ match.STATUS }}</span> {% endif %}
+                </td>
+                <td>
+                    <div style="display:flex;gap:6px;">
+                        {% if match.STATUS == 'Scheduled' %}
+                            <form method="POST" action="/mark_completed/{{ match.MATCH_ID }}" style="margin:0">
+                                <button type="submit" class="btn btn-sm btn-success">✔ Done</button>
+                            </form>
+                        {% elif match.STATUS == 'Completed' and not match.WINNER %}
+                            <a href="/add_result" class="btn btn-sm btn-gold">Add Result</a>
+                        {% endif %}
+                        {% if not match.WINNER %}
+                            <form method="POST" action="/delete_match/{{ match.MATCH_ID }}" style="margin:0"
+                                  onsubmit="return confirm('Delete Match #{{ match.MATCH_ID }}? This cannot be undone.')">
+                                <button type="submit" class="btn btn-sm btn-danger">🗑</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- ADD MATCH MODAL -->
+<div class="overlay" id="addMatchModal" style="display:none;">
+    <div class="modal">
+        <div class="modal-ttl">Schedule New Match</div>
+        <button class="modal-x" type="button" onclick="document.getElementById('addMatchModal').style.display='none'">✕</button>
+        <form method="POST" action="/add_match">
+            <div class="form-row">
+                <div class="form-grp">
+                    <label class="form-lbl">Team 1</label>
+                    <select class="form-inp" name="team1_id" required>
+                        <option value="">-- Select Team 1 --</option>
+                        {% for team in teams %}
+                        <option value="{{ team.team_id }}">{{ team.team_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-grp">
+                    <label class="form-lbl">Team 2</label>
+                    <select class="form-inp" name="team2_id" required>
+                        <option value="">-- Select Team 2 --</option>
+                        {% for team in teams %}
+                        <option value="{{ team.team_id }}">{{ team.team_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-grp">
+                    <label class="form-lbl">Venue</label>
+                    <select class="form-inp" name="venue_id" required>
+                        <option value="">-- Select Venue --</option>
+                        {% for venue in venues %}
+                        <option value="{{ venue.venue_id }}">{{ venue.venue_name }} ({{ venue.city }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-grp">
+                    <label class="form-lbl">Match Date</label>
+                    <input class="form-inp" type="date" name="match_date" required>
+                </div>
+            </div>
+            <div class="form-grp">
+                <label class="form-lbl">Season</label>
+                <input class="form-inp" type="text" name="season" value="IPL 2025" required>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn" onclick="document.getElementById('addMatchModal').style.display='none'">Cancel</button>
+                <button type="submit" class="btn btn-gold">Schedule</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

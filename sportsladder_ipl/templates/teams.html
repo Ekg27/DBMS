@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+
+{% block title %}IPL Teams{% endblock %}
+{% block page_heading %}Teams{% endblock %}
+
+{% block content %}
+<div class="g2">
+    {% for team in teams %}
+    {% set info = TEAM_INFO.get(team.TEAM_NAME, {'primary': '#333', 'secondary': '#888', 'abbr': '?'}) %}
+    <div class="team-card" {{ ('style="padding:0; overflow:hidden; border-top: 3px solid ' ~ info.primary ~ ';"')|safe }}>
+
+        <div {{ ('style="background: linear-gradient(135deg, ' ~ info.primary ~ '22, transparent); padding: 18px 24px;"')|safe }}>
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+                <div style="display:flex; align-items:center; gap: 14px;">
+                    {{ render_crest(team.TEAM_NAME, 'lg') }}
+                    <div>
+                        <div class="team-abbr"
+                            {{ ('style="color: ' ~ info.primary ~ '; font-size: 32px; filter: brightness(1.2);"')|safe }}>{{ info.abbr }}
+                        </div>
+                        <div style="font-size:12px; color:var(--text2); margin-top: -6px;">{{ team.CITY }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display:flex; gap: 24px; margin-top: 24px; margin-bottom: 8px;">
+                <div style="text-align:center;">
+                    <div
+                        style="font-family:'Teko',sans-serif; font-size:24px; font-weight:600; color:var(--text); line-height:1;">
+                        2</div>
+                    <div
+                        style="font-size:9px; color:var(--text3); text-transform:uppercase; letter-spacing:1px; font-family:'Rajdhani',sans-serif;">
+                        P</div>
+                </div>
+                <div style="text-align:center;">
+                    <div
+                        style="font-family:'Teko',sans-serif; font-size:24px; font-weight:600; color:#66bb6a; line-height:1;">
+                        1</div>
+                    <div
+                        style="font-size:9px; color:var(--text3); text-transform:uppercase; letter-spacing:1px; font-family:'Rajdhani',sans-serif;">
+                        W</div>
+                </div>
+                <div style="text-align:center;">
+                    <div
+                        style="font-family:'Teko',sans-serif; font-size:24px; font-weight:600; color:#ef5350; line-height:1;">
+                        1</div>
+                    <div
+                        style="font-size:9px; color:var(--text3); text-transform:uppercase; letter-spacing:1px; font-family:'Rajdhani',sans-serif;">
+                        L</div>
+                </div>
+            </div>
+
+            <div
+                style="display:flex; align-items:center; justify-content:space-between; margin-top:16px; border-top:1px solid rgba(255,255,255,0.05); padding-top:12px;">
+                <div>
+                    <span style="font-size:10px; color:var(--text3); text-transform:uppercase;">Cap: </span>
+                    <span
+                        style="font-family:'Rajdhani',sans-serif; font-weight:600; font-size:12px; color:var(--text2);">{{
+                        team.CAPTAIN }}</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="tbl-wrap" style="margin:0; border:none; border-radius:0; border-top:1px solid var(--border2);">
+            <div class="tbl-bar" style="background:rgba(0,0,0,0.4); padding: 8px 24px;"><span class="tbl-title"
+                    style="font-size:11px;">Squad</span></div>
+            <div style="max-height:220px; overflow-y:auto; padding: 0 10px;">
+                <table style="margin-bottom: 10px;">
+                    <thead>
+                        <tr>
+                            <th
+                                style="position:sticky;top:0;z-index:2;background:var(--bg3);font-size:9px;padding:6px 14px;">
+                                Player</th>
+                            <th
+                                style="position:sticky;top:0;z-index:2;background:var(--bg3);font-size:9px;padding:6px 14px;">
+                                Role</th>
+                            <th
+                                style="position:sticky;top:0;z-index:2;background:var(--bg3);font-size:9px;padding:6px 14px;">
+                                Nat</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for player in players %}
+                        {% if player.TEAM_ID == team.TEAM_ID %}
+                        <tr>
+                            <td style="padding:6px 14px;"><strong
+                                    style="color:var(--text);font-family:'Rajdhani',sans-serif;font-size:12px;">{{
+                                    player.PLAYER_NAME }}</strong></td>
+                            <td style="padding:6px 14px;">
+                                {% if player.ROLE == 'Batsman' %}<span class="badge badge-blue"
+                                    style="font-size:9px;">Batsman</span>
+                                {% elif player.ROLE == 'Bowler' %}<span class="badge badge-red"
+                                    style="font-size:9px;">Bowler</span>
+                                {% elif 'All' in player.ROLE %}<span class="badge badge-gold"
+                                    style="font-size:9px;">All-rounder</span>
+                                {% else %}<span class="badge badge-orange" style="font-size:9px;">{{ player.ROLE
+                                    }}</span>{% endif %}
+                            </td>
+                            <td
+                                style="padding:6px 14px; font-family:'Rajdhani',sans-serif;font-size:11px;color:var(--text2);">
+                                {{ player.NATIONALITY }}</td>
+                        </tr>
+                        {% endif %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

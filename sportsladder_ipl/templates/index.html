@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+
+{% block title %}IPL Points Table{% endblock %}
+{% block page_heading %}Points Table{% endblock %}
+
+{% block head %}
+<style>
+    .top-four {
+        background: rgba(27, 122, 74, .03);
+        position: relative;
+    }
+
+    .normal-row {
+        position: relative;
+    }
+
+    .td-top-four {
+        padding-left: 14px;
+    }
+
+    .td-normal {
+        padding-left: 8px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="tbl-wrap">
+    <div class="tbl-bar">
+        <span class="tbl-title">IPL 2025 — Full Points Table</span>
+        <span
+            style="margin-left:auto;font-size:10px;color:#66bb6a;font-family:'Rajdhani',sans-serif;letter-spacing:.5px;">▐
+            TOP 4 QUALIFY FOR PLAYOFFS</span>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th style="width:36px;">#</th>
+                <th>Team</th>
+                <th>P</th>
+                <th>W</th>
+                <th>L</th>
+                <th>PTS</th>
+                <th>NRR</th>
+                <th>Form (Last 5)</th>
+                <th>Home</th>
+                <th>Away</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for team in leaderboard %}
+            <tr class="{% if loop.index <= 4 %}top-four{% else %}normal-row{% endif %}">
+                <td class="{% if loop.index <= 4 %}td-top-four{% else %}td-normal{% endif %}" style="position:relative;">
+                    {% if loop.index <= 4 %} <div class="qualify-stripe" style="background:#1b7a4a;">
+</div>
+{% endif %}
+<span class="rnk {% if loop.index == 1 %}r1{% elif loop.index == 2 %}r2{% elif loop.index == 3 %}r3{% endif %}">{{
+    loop.index }}</span>
+</td>
+<td>
+    <div style="display:flex;align-items:center;gap:12px;">
+        {{ render_crest(team.TEAM_NAME, 'sm') }}
+        <div>
+            <div
+                style="font-family:'Rajdhani',sans-serif;font-weight:700;font-size:14px;color:var(--text);letter-spacing:.5px;">
+                {{ team.TEAM_NAME }}</div>
+            <div style="font-size:10px;color:var(--text3);">{{ team.CITY }}</div>
+        </div>
+    </div>
+</td>
+<td><strong style="font-family:'Rajdhani',sans-serif;font-size:13px;">{{ team.MATCHES_PLAYED }}</strong></td>
+<td><strong style="font-family:'Rajdhani',sans-serif;font-size:13px;color:#66bb6a;">{{ team.WON }}</strong></td>
+<td><strong style="font-family:'Rajdhani',sans-serif;font-size:13px;color:#ef5350;">{{ team.LOST }}</strong></td>
+<td>
+    <span style="font-family:'Teko',sans-serif;font-size:22px;color:var(--gold2);font-weight:700;">{{ team.POINTS
+        }}</span>
+</td>
+<td>
+    <span style="font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;letter-spacing:.5px;"
+        class="{% if team.NRR > 0 %}pos{% else %}neg{% endif %}">
+        {% if team.NRR > 0 %}+{% endif %}{{ "%.3f"|format(team.NRR) }}
+    </span>
+</td>
+<td>
+    <div style="display:flex;gap:3px;">
+        {% for f in team.FORM %}
+        {% if f == 'W' %}
+        <div
+            style="width:14px;height:14px;background:rgba(27,122,74,.2);color:#66bb6a;border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;font-family:'Rajdhani',sans-serif;">
+            W</div>
+        {% elif f == 'L' %}
+        <div
+            style="width:14px;height:14px;background:rgba(198,40,40,.2);color:#ef5350;border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;font-family:'Rajdhani',sans-serif;">
+            L</div>
+        {% else %}
+        <div
+            style="width:14px;height:14px;background:rgba(158,158,158,.2);color:#9e9e9e;border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;font-family:'Rajdhani',sans-serif;">
+            NR</div>
+        {% endif %}
+        {% endfor %}
+    </div>
+</td>
+<td style="font-family:'Rajdhani',sans-serif;font-size:12px;color:var(--text3);">{{ team.WON }}/{{ team.MATCHES_PLAYED
+    }}</td>
+<td style="font-family:'Rajdhani',sans-serif;font-size:12px;color:var(--text3);">0/0</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endblock %}
